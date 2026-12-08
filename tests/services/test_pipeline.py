@@ -95,6 +95,22 @@ def test_statistics_by_category() -> None:
         "супи": 1,
         "салати": 1,
     }
+
     assert pipeline.stats.cooking_time_min == 30
     assert pipeline.stats.cooking_time_max == 90
     assert pipeline.stats.cooking_time_avg == 60
+
+
+def test_pipeline_without_sources() -> None:
+    pipeline = Pipeline([])
+
+    recipes = list(pipeline.run())
+
+    assert recipes == []
+    assert pipeline.stats.read == 0
+    assert pipeline.stats.invalid == 0
+    assert pipeline.stats.duplicates == 0
+    assert pipeline.stats.kept == 0
+    assert pipeline.stats.by_source == {}
+    assert pipeline.stats.by_category == {}
+    assert pipeline.stats.cooking_time_avg is None
