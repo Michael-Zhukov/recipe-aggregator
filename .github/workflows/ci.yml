@@ -31,3 +31,6 @@ jobs:
 
       - name: Pytest
         run: python -m pytest -q
+
+      - name: Architecture contracts
+        run: lint-imports

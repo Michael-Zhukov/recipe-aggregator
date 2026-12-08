@@ -9,7 +9,7 @@ from recipe_aggregator.services.pipeline import (
     deduplicate,
     parse_all,
 )
-from recipe_aggregator.sources.json_file import read_rows_jsonl
+from recipe_aggregator.sources.jsonl import read_rows_jsonl
 
 PATH = Path("data/large.jsonl")
 

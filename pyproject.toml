@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["ruff", "pytest", "pre-commit", "mypy"]
+dev = ["ruff", "pytest", "pre-commit", "mypy", "import-linter"]
 
 [project.scripts]
 recipe-aggregator = "recipe_aggregator.cli:main"
@@ -31,3 +31,25 @@ python_version = "3.12"
 strict = true
 show_error_codes = true
 warn_unused_ignores = true
+
+[tool.importlinter]
+root_package = "recipe_aggregator"
+
+[[tool.importlinter.contracts]]
+name = "Domain is independent"
+type = "forbidden"
+source_modules = ["recipe_aggregator.domain"]
+forbidden_modules = [
+    "recipe_aggregator.services",
+    "recipe_aggregator.sources",
+    "recipe_aggregator.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Services do not know adapters"
+type = "forbidden"
+source_modules = ["recipe_aggregator.services"]
+forbidden_modules = [
+    "recipe_aggregator.sources",
+    "recipe_aggregator.cli",
+]
