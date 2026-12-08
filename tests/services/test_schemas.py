@@ -69,3 +69,66 @@ def test_to_domain() -> None:
     assert recipe.title == "борщ"
     assert recipe.category == "супи"
     assert recipe.cooking_time == 60
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("90", 90),
+        (90, 90),
+        (" 30 ", 30),
+        (0, 0),
+        (1, 1),
+        ("невідомо", None),
+        (None, None),
+        ("abc", None),
+        (-1, None),
+        (True, None),
+        (False, None),
+    ],
+)
+def test_cooking_time_is_parsed(
+    row: dict[str, object],
+    raw: object,
+    expected: int | None,
+) -> None:
+    recipe = RecipeIn.model_validate(dict(row, cooking_time=raw))
+
+    assert recipe.cooking_time == expected
+
+
+@pytest.mark.parametrize("ingredient", [None, "", "   "])
+def test_unknown_ingredient_is_normalized(
+    row: dict[str, object],
+    ingredient: object,
+) -> None:
+    recipe = RecipeIn.model_validate(dict(row, main_ingredient=ingredient))
+
+    assert recipe.main_ingredient == ""
+
+
+@pytest.mark.parametrize("length", [1, 200])
+def test_valid_title_length(
+    row: dict[str, object],
+    length: int,
+) -> None:
+    recipe = RecipeIn.model_validate(dict(row, title="a" * length))
+
+    assert len(recipe.title) == length
+
+
+@pytest.mark.parametrize("length", [0, 201])
+def test_invalid_title_length(
+    row: dict[str, object],
+    length: int,
+) -> None:
+    with pytest.raises(ValidationError):
+        RecipeIn.model_validate(dict(row, title="a" * length))
+
+
+def test_extra_fields_are_ignored(
+    row: dict[str, object],
+) -> None:
+    recipe = RecipeIn.model_validate(dict(row, unexpected_field="extra"))
+
+    assert "unexpected_field" not in recipe.model_dump()

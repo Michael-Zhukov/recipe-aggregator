@@ -74,3 +74,43 @@ def test_statistics_by_category(row: dict[str, object]) -> None:
     assert pipeline.stats.cooking_time_min == 30
     assert pipeline.stats.cooking_time_max == 90
     assert pipeline.stats.cooking_time_avg == 60
+
+
+def test_pipeline_with_shared_rows(
+    rows: list[dict[str, object]],
+) -> None:
+    pipeline = Pipeline([FakeSource(rows)])
+
+    for recipe in pipeline.run():
+        collect((recipe,), pipeline.stats)
+
+    assert pipeline.stats.read == 4
+    assert pipeline.stats.invalid == 1
+    assert pipeline.stats.duplicates == 1
+    assert pipeline.stats.kept == 2
+
+    assert pipeline.stats.by_category == {
+        "супи": 1,
+        "салати": 1,
+    }
+
+    assert pipeline.stats.cooking_time_count == 1
+    assert pipeline.stats.cooking_time_min == 90
+    assert pipeline.stats.cooking_time_max == 90
+    assert pipeline.stats.cooking_time_avg == 90
+
+
+def test_statistics_without_known_cooking_time(
+    row: dict[str, object],
+) -> None:
+    unknown_row = dict(row, cooking_time="невідомо")
+    pipeline = Pipeline([FakeSource([unknown_row])])
+
+    for recipe in pipeline.run():
+        collect((recipe,), pipeline.stats)
+
+    assert pipeline.stats.kept == 1
+    assert pipeline.stats.cooking_time_count == 0
+    assert pipeline.stats.cooking_time_min is None
+    assert pipeline.stats.cooking_time_max is None
+    assert pipeline.stats.cooking_time_avg is None

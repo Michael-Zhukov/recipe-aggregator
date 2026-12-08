@@ -1,3 +1,6 @@
+from collections.abc import Iterator
+from itertools import islice
+
 import pytest
 
 from recipe_aggregator.domain.models import Recipe
@@ -62,3 +65,29 @@ def test_pipeline_handles_domain_value_error(
     assert stats.invalid == 1
     assert len(recipes) == 1
     assert recipes[0].title == "борщ"
+
+
+def test_parse_all_is_lazy(
+    row: dict[str, object],
+) -> None:
+    consumed = 0
+
+    def source() -> Iterator[dict[str, object]]:
+        nonlocal consumed
+
+        for _ in range(10):
+            consumed += 1
+            yield row
+
+    stats = PipelineStats()
+    recipes = parse_all(source(), stats)
+
+    assert consumed == 0
+    assert stats.read == 0
+
+    taken = list(islice(recipes, 3))
+
+    assert len(taken) == 3
+    assert consumed == 3
+    assert stats.read == 3
+    assert stats.invalid == 0
