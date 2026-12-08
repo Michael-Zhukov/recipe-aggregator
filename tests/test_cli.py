@@ -126,3 +126,42 @@ def test_invalid_configuration(
         main([str(jsonl_file)])
 
     assert exc_info.value.code == 1
+
+
+def test_flag_beats_environment(
+    jsonl_file: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    levels: list[str] = []
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("recipe_aggregator.cli.setup", levels.append)
+    monkeypatch.setenv("LOG_LEVEL", "ERROR")
+    monkeypatch.setenv("BATCH_SIZE", "500")
+
+    main([str(jsonl_file), "--log-level", "DEBUG"])
+
+    assert levels == ["DEBUG"]
+
+
+def test_environment_beats_dotenv(
+    jsonl_file: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    levels: list[str] = []
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("recipe_aggregator.cli.setup", levels.append)
+    monkeypatch.setenv("LOG_LEVEL", "WARNING")
+    monkeypatch.setenv("BATCH_SIZE", "500")
+
+    (tmp_path / ".env").write_text(
+        "LOG_LEVEL=ERROR\n",
+        encoding="utf-8",
+    )
+
+    main([str(jsonl_file)])
+
+    assert levels == ["WARNING"]
