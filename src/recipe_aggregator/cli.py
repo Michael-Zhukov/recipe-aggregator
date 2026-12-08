@@ -4,8 +4,8 @@ from collections.abc import Callable
 from itertools import batched, islice
 from pathlib import Path
 
-from .config import Settings
-from .errors import RecipeAggregatorError, SourceError
+from .config import load_settings
+from .errors import ConfigError, RecipeAggregatorError, SourceError
 from .logging_setup import setup
 from .services.pipeline import Pipeline, collect, count_by_ingredient, load_recipes
 from .services.ports import Source
@@ -157,12 +157,15 @@ def main(argv: list[str] | None = None) -> None:
     if args.batch_size is not None and args.batch_size <= 0:
         parser.error("--batch-size має бути додатним числом")
 
-    settings = Settings()
-    setup(args.log_level or settings.log_level)
-
     try:
+        settings = load_settings()
+        setup(args.log_level or settings.log_level)
         run(args)
+
     except RecipeAggregatorError as exc:
+        if isinstance(exc, ConfigError):
+            setup("ERROR")
+
         logger.error("%s", exc)
         raise SystemExit(1) from exc
 
