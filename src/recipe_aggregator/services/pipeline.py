@@ -59,8 +59,11 @@ def parse_all(
 def deduplicate(
     items: Iterable[Recipe],
     stats: PipelineStats | None = None,
+    *,
+    seen: set[tuple[str, str]] | None = None,
 ) -> Iterator[Recipe]:
-    seen: set[tuple[str, str]] = set()
+    if seen is None:
+        seen = set()
 
     for recipe in items:
         if recipe.key in seen:
@@ -111,14 +114,10 @@ class Pipeline:
         seen: set[tuple[str, str]] = set()
 
         for source in self._sources:
-            for recipe in parse_all(source.read(), self.stats):
-                if recipe.key in seen:
-                    self.stats.duplicates += 1
-                    continue
+            parsed = parse_all(source.read(), self.stats)
 
-                seen.add(recipe.key)
+            for recipe in deduplicate(parsed, self.stats, seen=seen):
                 self.stats.by_source[source.name] += 1
-
                 yield recipe
 
 
