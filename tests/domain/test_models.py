@@ -82,3 +82,24 @@ def test_unknown_main_ingredient_allowed() -> None:
     recipe = make(main_ingredient="")
 
     assert recipe.main_ingredient == ""
+
+
+@pytest.mark.parametrize(
+    ("cooking_time", "expected"),
+    [
+        (None, False),
+        (0, True),
+        (15, True),
+        (29, True),
+        (30, True),
+        (31, False),
+        (90, False),
+    ],
+)
+def test_is_quick_recipe(
+    cooking_time: int | None,
+    expected: bool,
+) -> None:
+    recipe = make(cooking_time=cooking_time)
+
+    assert recipe.is_quick_recipe is expected
