@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
     DateTime,
+    Index,
     Integer,
     String,
     UniqueConstraint,
@@ -28,6 +29,7 @@ class RecipeRow(Base):
             "category",
             name="uq_recipes_title_category",
         ),
+        Index("ix_recipes_category", "category"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
