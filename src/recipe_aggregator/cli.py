@@ -7,10 +7,23 @@ from pathlib import Path
 from .config import load_settings
 from .errors import ConfigError, RecipeAggregatorError, SourceError
 from .logging_setup import setup
-from .services.pipeline import Pipeline, collect, count_by_ingredient, load_recipes
+from .services.pipeline import (
+    Pipeline,
+    PipelineStats,
+    collect,
+    count_by_ingredient,
+    load_recipes,
+)
 from .services.ports import Source
 from .sources.csv_file import CsvSource
 from .sources.jsonl import JsonlSource, JsonSource
+from .storage.db import (
+    make_engine,
+    make_session_factory,
+    session_scope,
+)
+from .storage.models import Base
+from .storage.repository import SqlRecipeRepository
 
 logger = logging.getLogger(__name__)
 
@@ -69,11 +82,60 @@ def build_parser() -> argparse.ArgumentParser:
         help="Перекриває рівень журналювання з конфігурації",
     )
 
+    parser.add_argument(
+        "--db",
+        type=Path,
+        metavar="PATH",
+        help="Зберігати рецепти в базі даних SQLite",
+    )
+
     return parser
+
+
+def run_with_storage(
+    sources: list[Source],
+    db_path: Path,
+    batch_size: int = 500,
+) -> PipelineStats:
+    """Зберігає потік рецептів у базі даних SQLite."""
+    engine = make_engine(db_path)
+
+    try:
+        Base.metadata.create_all(engine)
+        factory = make_session_factory(engine)
+
+        with session_scope(factory) as session:
+            repository = SqlRecipeRepository(
+                session,
+                batch_size=batch_size,
+            )
+            return Pipeline(sources).run_into(repository)
+    finally:
+        engine.dispose()
 
 
 def run(args: argparse.Namespace) -> None:
     sources = [build_source(path) for path in args.paths]
+
+    if args.db is not None:
+        stats = run_with_storage(
+            sources,
+            args.db,
+            batch_size=args.batch_size or 500,
+        )
+
+        print(f"Прочитано записів: {stats.read}")
+        print(f"Відхилено: {stats.invalid}")
+        print(f"Дублікатів: {stats.duplicates}")
+        print(f"Унікальних рецептів: {stats.kept}")
+        print(f"Записано в базу: {stats.written}")
+
+        print("Статистика за категоріями:")
+
+        for category, count in stats.by_category.most_common():
+            print(f"  {category}: {count}")
+
+        return
 
     # Зберігаємо попередню поведінку для одного JSON-файлу.
     if (
@@ -156,6 +218,9 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.batch_size is not None and args.batch_size <= 0:
         parser.error("--batch-size має бути додатним числом")
+
+    if args.db is not None and args.preview is not None:
+        parser.error("--db не можна поєднувати з --preview")
 
     try:
         settings = load_settings()
