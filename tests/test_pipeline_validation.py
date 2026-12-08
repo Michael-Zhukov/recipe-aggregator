@@ -2,7 +2,7 @@ import pytest
 
 from recipe_aggregator.domain.models import Recipe
 from recipe_aggregator.services.pipeline import PipelineStats, parse_all
-from recipe_aggregator.sources.schemas import RecipeIn
+from recipe_aggregator.services.schemas import RecipeIn
 
 
 def test_pipeline_counts_invalid_records() -> None:

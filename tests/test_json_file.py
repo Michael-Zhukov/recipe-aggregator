@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from recipe_aggregator.sources.json_file import read_rows
+from recipe_aggregator.sources.jsonl import read_rows
 
 
 def test_read_rows() -> None:

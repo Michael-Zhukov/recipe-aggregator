@@ -2,7 +2,7 @@ import time
 import tracemalloc
 from pathlib import Path
 
-from recipe_aggregator.sources.json_file import read_rows_jsonl
+from recipe_aggregator.sources.jsonl import read_rows_jsonl
 
 
 def measure(lazy: bool, path: Path) -> None:

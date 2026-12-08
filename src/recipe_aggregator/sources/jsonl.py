@@ -1,6 +1,9 @@
 import json
+import logging
 from collections.abc import Iterator
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 def _as_row(value: object) -> dict[str, object] | None:
@@ -33,16 +36,43 @@ def read_rows(path: Path) -> Iterator[dict[str, object]]:
 
 def read_rows_jsonl(path: Path) -> Iterator[dict[str, object]]:
     with path.open(encoding="utf-8") as file:
-        for line in file:
+        for number, line in enumerate(file, start=1):
             if not line.strip():
                 continue
 
             try:
                 data: object = json.loads(line)
             except json.JSONDecodeError:
+                logger.debug("skip malformed line %d in %s", number, path)
                 continue
 
             row = _as_row(data)
 
             if row is not None:
                 yield row
+            else:
+                logger.debug("skip invalid record %d in %s", number, path)
+
+
+class JsonlSource:
+    """Джерело рецептів у форматі JSONL."""
+
+    name = "jsonl"
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    def read(self) -> Iterator[dict[str, object]]:
+        yield from read_rows_jsonl(self._path)
+
+
+class JsonSource:
+    """Джерело рецептів у форматі JSON."""
+
+    name = "json"
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    def read(self) -> Iterator[dict[str, object]]:
+        yield from read_rows(self._path)

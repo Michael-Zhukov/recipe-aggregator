@@ -10,6 +10,7 @@ from recipe_aggregator.services.pipeline import (
     load_recipes,
     parse_all,
 )
+from recipe_aggregator.sources.jsonl import JsonSource
 
 
 def test_deduplicate() -> None:
@@ -42,7 +43,7 @@ def test_count_by_ingredient() -> None:
 
 
 def test_load_recipes() -> None:
-    recipes = load_recipes(Path("data/recipes.json"))
+    recipes = load_recipes(JsonSource(Path("data/recipes.json")))
 
     assert len(recipes) == 10
     assert recipes[0].title == "борщ український"
