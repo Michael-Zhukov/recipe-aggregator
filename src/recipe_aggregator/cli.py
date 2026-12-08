@@ -5,11 +5,13 @@ from pathlib import Path
 
 from .services.pipeline import Pipeline, collect, count_by_ingredient, load_recipes
 from .services.ports import Source
+from .sources.csv_file import CsvSource
 from .sources.jsonl import JsonlSource, JsonSource
 
 FACTORIES: dict[str, Callable[[Path], Source]] = {
     ".json": JsonSource,
     ".jsonl": JsonlSource,
+    ".csv": CsvSource,
 }
 
 
