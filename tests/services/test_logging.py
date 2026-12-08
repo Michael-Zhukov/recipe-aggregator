@@ -11,15 +11,16 @@ from recipe_aggregator.logging_setup import setup
 from recipe_aggregator.services.pipeline import Pipeline
 from recipe_aggregator.sources.csv_file import CsvSource
 from recipe_aggregator.sources.jsonl import JsonlSource, JsonSource
-from tests.services.test_pipeline import ROW, FakeSource
+from tests.conftest import FakeSource
 
 
 def test_invalid_rows_are_logged_as_warning(
     caplog: pytest.LogCaptureFixture,
+    row: dict[str, object],
 ) -> None:
     caplog.set_level(logging.WARNING)
 
-    pipeline = Pipeline([FakeSource([ROW, dict(ROW, title="")])])
+    pipeline = Pipeline([FakeSource([row, dict(row, title="")])])
     recipes = list(pipeline.run())
 
     assert len(recipes) == 1
@@ -33,10 +34,11 @@ def test_invalid_rows_are_logged_as_warning(
 
 def test_validation_errors_are_logged_as_debug(
     caplog: pytest.LogCaptureFixture,
+    row: dict[str, object],
 ) -> None:
     caplog.set_level(logging.DEBUG)
 
-    pipeline = Pipeline([FakeSource([ROW, dict(ROW, title="")])])
+    pipeline = Pipeline([FakeSource([row, dict(row, title="")])])
     list(pipeline.run())
 
     assert any(
@@ -47,10 +49,11 @@ def test_validation_errors_are_logged_as_debug(
 
 def test_pipeline_progress_is_logged(
     caplog: pytest.LogCaptureFixture,
+    row: dict[str, object],
 ) -> None:
     caplog.set_level(logging.INFO)
 
-    pipeline = Pipeline([FakeSource([ROW])])
+    pipeline = Pipeline([FakeSource([row])])
     list(pipeline.run())
 
     assert "start processing 1 source(s)" in caplog.text
@@ -90,18 +93,24 @@ def test_source_error_keeps_original_cause(tmp_path: Path) -> None:
 def test_malformed_jsonl_line_is_skipped(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
+    row: dict[str, object],
 ) -> None:
     caplog.set_level(logging.DEBUG)
 
     path = tmp_path / "recipes.jsonl"
     path.write_text(
-        "invalid json\n" + json.dumps(ROW) + "\n",
+        "invalid json\n" + json.dumps(row) + "\n",
         encoding="utf-8",
     )
 
     rows = list(JsonlSource(path).read())
 
-    assert rows == [ROW]
+    assert rows == [row]
+    assert "skip malformed line 1" in caplog.text
+
+    rows = list(JsonlSource(path).read())
+
+    assert rows == [row]
     assert "skip malformed line 1" in caplog.text
 
 
@@ -182,6 +191,7 @@ def test_configuration_priority(
 def test_cli_log_level_overrides_environment(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    row: dict[str, object],
 ) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("LOG_LEVEL", "INVALID")
@@ -189,7 +199,7 @@ def test_cli_log_level_overrides_environment(
 
     path = tmp_path / "recipes.jsonl"
     path.write_text(
-        json.dumps(ROW) + "\n",
+        json.dumps(row) + "\n",
         encoding="utf-8",
     )
 
