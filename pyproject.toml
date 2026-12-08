@@ -34,6 +34,7 @@ strict = true
 show_error_codes = true
 warn_unused_ignores = true
 
+
 [tool.importlinter]
 root_package = "recipe_aggregator"
 
@@ -44,6 +45,7 @@ source_modules = ["recipe_aggregator.domain"]
 forbidden_modules = [
     "recipe_aggregator.services",
     "recipe_aggregator.sources",
+    "recipe_aggregator.storage",
     "recipe_aggregator.cli",
 ]
 
@@ -52,6 +54,17 @@ name = "Services do not know adapters"
 type = "forbidden"
 source_modules = ["recipe_aggregator.services"]
 forbidden_modules = [
+    "recipe_aggregator.sources",
+    "recipe_aggregator.storage",
+    "recipe_aggregator.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Storage is independent of services"
+type = "forbidden"
+source_modules = ["recipe_aggregator.storage"]
+forbidden_modules = [
+    "recipe_aggregator.services",
     "recipe_aggregator.sources",
     "recipe_aggregator.cli",
 ]
