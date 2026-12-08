@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from recipe_aggregator.sources.schemas import RecipeIn
+from recipe_aggregator.services.schemas import RecipeIn
 
 
 def test_recipe_in_normalization() -> None:

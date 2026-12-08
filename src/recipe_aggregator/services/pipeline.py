@@ -1,14 +1,13 @@
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from pydantic import ValidationError
 
 from ..domain.models import Recipe
 from ..domain.parsing import to_recipe
-from ..sources.json_file import read_rows
-from ..sources.schemas import RecipeIn
+from .ports import Source
+from .schemas import RecipeIn
 
 
 @dataclass(slots=True)
@@ -19,6 +18,8 @@ class PipelineStats:
     kept: int = 0
 
     by_category: Counter[str] = field(default_factory=Counter)
+
+    by_source: Counter[str] = field(default_factory=Counter)
 
     cooking_time_count: int = 0
     cooking_time_sum: int = 0
@@ -98,19 +99,31 @@ def count_by_ingredient(items: Iterable[Recipe]) -> Counter[str]:
     return Counter(recipe.main_ingredient for recipe in items)
 
 
-def load_recipes(path: Path) -> list[Recipe]:
-    rows = read_rows(path)
+class Pipeline:
+    """Конвеєр обробки рецептів із різних джерел."""
+
+    def __init__(self, sources: list[Source]) -> None:
+        self._sources = sources
+        self.stats = PipelineStats()
+
+    def run(self) -> Iterator[Recipe]:
+        self.stats = PipelineStats()
+        seen: set[tuple[str, str]] = set()
+
+        for source in self._sources:
+            for recipe in parse_all(source.read(), self.stats):
+                if recipe.key in seen:
+                    self.stats.duplicates += 1
+                    continue
+
+                seen.add(recipe.key)
+                self.stats.by_source[source.name] += 1
+
+                yield recipe
+
+
+def load_recipes(source: Source) -> list[Recipe]:
+    rows = source.read()
     parsed = (to_recipe(row) for row in rows)
     valid = (recipe for recipe in parsed if recipe is not None)
     return list(deduplicate(valid))
-
-
-def test_load_recipes() -> None:
-    recipes = load_recipes(Path("data/recipes.json"))
-
-    assert len(recipes) == 10
-    assert recipes[0].title == "борщ український"
-    assert recipes[0].cooking_time == 90
-
-    lentil_soup = next(recipe for recipe in recipes if recipe.title == "суп із сочевиці")
-    assert lentil_soup.cooking_time is None

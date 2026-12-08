@@ -46,3 +46,27 @@ def read_rows_jsonl(path: Path) -> Iterator[dict[str, object]]:
 
             if row is not None:
                 yield row
+
+
+class JsonlSource:
+    """Джерело рецептів у форматі JSONL."""
+
+    name = "jsonl"
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    def read(self) -> Iterator[dict[str, object]]:
+        yield from read_rows_jsonl(self._path)
+
+
+class JsonSource:
+    """Джерело рецептів у форматі JSON."""
+
+    name = "json"
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    def read(self) -> Iterator[dict[str, object]]:
+        yield from read_rows(self._path)

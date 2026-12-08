@@ -1,28 +1,38 @@
 import argparse
+from collections.abc import Callable
 from itertools import batched, islice
 from pathlib import Path
 
-from .services.pipeline import (
-    PipelineStats,
-    collect,
-    count_by_ingredient,
-    deduplicate,
-    load_recipes,
-    parse_all,
-)
-from .sources.json_file import read_rows_jsonl
+from .services.pipeline import Pipeline, collect, count_by_ingredient, load_recipes
+from .services.ports import Source
+from .sources.jsonl import JsonlSource, JsonSource
+
+FACTORIES: dict[str, Callable[[Path], Source]] = {
+    ".json": JsonSource,
+    ".jsonl": JsonlSource,
+}
 
 
-def main() -> None:
+def build_source(path: Path) -> Source:
+    try:
+        factory = FACTORIES[path.suffix.lower()]
+    except KeyError:
+        raise SystemExit(f"unsupported file type: {path.suffix}") from None
+
+    return factory(path)
+
+
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="recipe-aggregator",
         description="Агрегатор рецептів та аналіз інгредієнтів",
     )
 
     parser.add_argument(
-        "path",
+        "paths",
+        nargs="+",
         type=Path,
-        help="Шлях до JSON або JSONL-файлу з рецептами",
+        help="Шляхи до файлів з рецептами",
     )
 
     parser.add_argument(
@@ -45,7 +55,7 @@ def main() -> None:
         help="Обробляти рецепти пакетами по N",
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.preview is not None and args.preview < 0:
         parser.error("--preview має бути невід'ємним числом")
@@ -53,12 +63,17 @@ def main() -> None:
     if args.batch_size is not None and args.batch_size <= 0:
         parser.error("--batch-size має бути додатним числом")
 
-    # Зберігаємо попередню поведінку для звичайного JSON.
-    if args.path.suffix.lower() != ".jsonl":
-        if args.preview is not None or args.stats or args.batch_size is not None:
-            parser.error("Нові параметри підтримуються для JSONL-файлів")
+    sources = [build_source(path) for path in args.paths]
 
-        recipes = load_recipes(args.path)
+    # Зберігаємо попередню поведінку для одного JSON-файлу.
+    if (
+        len(sources) == 1
+        and sources[0].name == "json"
+        and args.preview is None
+        and not args.stats
+        and args.batch_size is None
+    ):
+        recipes = load_recipes(sources[0])
 
         print(f"Завантажено унікальних рецептів: {len(recipes)}")
         print("Статистика основних інгредієнтів:")
@@ -68,39 +83,44 @@ def main() -> None:
 
         return
 
-    stats = PipelineStats()
+    pipeline = Pipeline(sources)
+    items = pipeline.run()
 
-    rows = read_rows_jsonl(args.path)
-    parsed = parse_all(rows, stats)
-    pipeline = deduplicate(parsed, stats)
-
-    # Попередній перегляд без читання всього файлу.
+    # Попередній перегляд.
     if args.preview is not None:
-        for recipe in islice(pipeline, args.preview):
+        for recipe in islice(items, args.preview):
             print(recipe)
 
-        print(f"Прочитано рядків: {stats.read}")
+        print(f"Прочитано рядків: {pipeline.stats.read}")
         return
 
     # Пакетна обробка.
     if args.batch_size is not None:
         batch_count = 0
 
-        for batch in batched(pipeline, args.batch_size):
+        for batch in batched(items, args.batch_size):
             batch_count += 1
-            collect(batch, stats)
+            collect(batch, pipeline.stats)
 
         print(f"Пакетів по {args.batch_size}: {batch_count}")
     else:
-        collect(pipeline, stats)
+        for recipe in items:
+            collect((recipe,), pipeline.stats)
+
+    stats = pipeline.stats
+
+    print(f"Прочитано записів: {stats.read}")
+    print(f"Відхилено: {stats.invalid}")
+    print(f"Дублікатів: {stats.duplicates}")
+    print(f"Унікальних рецептів: {stats.kept}")
+
+    print("Статистика за джерелами:")
+    for name, count in stats.by_source.items():
+        print(f"  {name}: {count}")
 
     if args.stats:
-        print(f"Прочитано записів: {stats.read}")
-        print(f"Відхилено: {stats.invalid}")
-        print(f"Дублікатів: {stats.duplicates}")
-        print(f"Унікальних рецептів: {stats.kept}")
-
         print("Статистика за категоріями:")
+
         for category, count in stats.by_category.most_common():
             print(f"  {category}: {count}")
 
