@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import URL, Engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from recipe_aggregator.errors import StorageError
@@ -39,8 +40,14 @@ def session_scope(
     try:
         yield session
         session.commit()
-    except Exception as exc:
+
+    except SQLAlchemyError as exc:
         session.rollback()
         raise StorageError("transaction failed") from exc
+
+    except Exception:
+        session.rollback()
+        raise
+
     finally:
         session.close()

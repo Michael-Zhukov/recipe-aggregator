@@ -4,8 +4,15 @@ from collections.abc import Callable
 from itertools import batched, islice
 from pathlib import Path
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from .config import load_settings
-from .errors import ConfigError, RecipeAggregatorError, SourceError
+from .errors import (
+    ConfigError,
+    RecipeAggregatorError,
+    SourceError,
+    StorageError,
+)
 from .logging_setup import setup
 from .services.pipeline import (
     Pipeline,
@@ -98,20 +105,24 @@ def run_with_storage(
     batch_size: int = 500,
 ) -> PipelineStats:
     """Зберігає потік рецептів у базі даних SQLite."""
-    engine = make_engine(db_path)
-
     try:
-        Base.metadata.create_all(engine)
-        factory = make_session_factory(engine)
+        engine = make_engine(db_path)
 
-        with session_scope(factory) as session:
-            repository = SqlRecipeRepository(
-                session,
-                batch_size=batch_size,
-            )
-            return Pipeline(sources).run_into(repository)
-    finally:
-        engine.dispose()
+        try:
+            Base.metadata.create_all(engine)
+            factory = make_session_factory(engine)
+
+            with session_scope(factory) as session:
+                repository = SqlRecipeRepository(
+                    session,
+                    batch_size=batch_size,
+                )
+                return Pipeline(sources).run_into(repository)
+        finally:
+            engine.dispose()
+
+    except SQLAlchemyError as exc:
+        raise StorageError("database operation failed") from exc
 
 
 def run(args: argparse.Namespace) -> None:

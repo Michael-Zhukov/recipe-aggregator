@@ -52,3 +52,17 @@ def test_cli_rejects_db_with_preview(
 
     assert exc.value.code == 2
     assert "--db" in capsys.readouterr().err
+
+
+def test_cli_handles_invalid_database_path(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "recipes.jsonl"
+    source.write_text("", encoding="utf-8")
+
+    database = tmp_path / "missing_directory" / "recipes.db"
+
+    with pytest.raises(SystemExit) as exc:
+        main([str(source), "--db", str(database)])
+
+    assert exc.value.code == 1

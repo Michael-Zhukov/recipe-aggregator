@@ -25,6 +25,9 @@ def measure_query(
 
 
 def benchmark_indexes(path: Path) -> None:
+    if not DB_PATH.is_file():
+        raise FileNotFoundError(f"Database not found: {DB_PATH}")
+
     print("=== Experiment 1: indexes ===")
 
     with (
