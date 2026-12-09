@@ -12,3 +12,8 @@ __pycache__/
 *.egg-info/
 # Large generated datasets
 data/large.jsonl
+# Test coverage
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml

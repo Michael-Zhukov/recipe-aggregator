@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+QUICK_RECIPE_THRESHOLD = 30
+
 
 @dataclass(frozen=True, slots=True)
 class Recipe:
@@ -23,3 +25,8 @@ class Recipe:
     @property
     def key(self) -> tuple[str, str]:
         return self.title, self.category
+
+    @property
+    def is_quick_recipe(self) -> bool:
+        """Визначає, чи є рецепт швидким у приготуванні."""
+        return self.cooking_time is not None and self.cooking_time <= QUICK_RECIPE_THRESHOLD
