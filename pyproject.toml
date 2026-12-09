@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["ruff", "pytest", "pre-commit", "mypy", "import-linter"]
+dev = ["ruff", "pytest", "pytest-cov", "pre-commit", "mypy", "import-linter"]
 
 [project.scripts]
 recipe-aggregator = "recipe_aggregator.cli:main"
@@ -53,3 +53,13 @@ forbidden_modules = [
     "recipe_aggregator.sources",
     "recipe_aggregator.cli",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --cov=src/recipe_aggregator --cov-report=term-missing --cov-fail-under=70"
+
+[tool.coverage.run]
+source = ["src/recipe_aggregator"]
+
+[tool.coverage.report]
+exclude_also = ["if __name__ == .__main__.:"]

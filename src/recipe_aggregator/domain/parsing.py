@@ -14,6 +14,9 @@ def parse_cooking_time(raw: object) -> int | None:
     if not isinstance(raw, (str, int, float)):
         return None
 
+    if isinstance(raw, (int, float)) and raw < 0:
+        return None
+
     try:
         cooking_time = int(raw)
     except (TypeError, ValueError, OverflowError):
