@@ -34,6 +34,8 @@ def test_normalize_title(raw: str, expected: str) -> None:
         ("0", 0),
         (1, 1),
         (30.0, 30),
+        (30.5, 30),
+        (-0.5, None),
         ("невідомо", None),
         (None, None),
         ("", None),
@@ -105,3 +107,14 @@ def test_category_normalization(row: dict[str, object]) -> None:
     assert second is not None
     assert first.category == second.category
     assert first.key == second.key
+
+
+@pytest.mark.parametrize("field", ["title", "category"])
+def test_missing_required_field_is_rejected(
+    row: dict[str, object],
+    field: str,
+) -> None:
+    data = dict(row)
+    del data[field]
+
+    assert to_recipe(data) is None

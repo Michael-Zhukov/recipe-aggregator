@@ -103,3 +103,11 @@ def test_is_quick_recipe(
     recipe = make(cooking_time=cooking_time)
 
     assert recipe.is_quick_recipe is expected
+
+
+def test_same_title_different_categories_have_different_keys() -> None:
+    first = make(category="супи")
+    second = make(category="салати")
+
+    assert first.title == second.title
+    assert first.key != second.key
