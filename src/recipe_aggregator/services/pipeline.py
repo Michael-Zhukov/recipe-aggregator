@@ -1,3 +1,4 @@
+import logging
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -8,6 +9,8 @@ from ..domain.models import Recipe
 from ..domain.parsing import to_recipe
 from .ports import Source
 from .schemas import RecipeIn
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -43,14 +46,19 @@ def parse_all(
 
         try:
             validated = RecipeIn.model_validate(row)
-        except ValidationError:
+        except ValidationError as exc:
             stats.invalid += 1
+            logger.debug(
+                "skip row: %d validation errors",
+                exc.error_count(),
+            )
             continue
 
         try:
             recipe = validated.to_domain()
-        except ValueError:
+        except ValueError as exc:
             stats.invalid += 1
+            logger.debug("skip row: domain validation failed: %s", exc)
             continue
 
         yield recipe
@@ -113,12 +121,32 @@ class Pipeline:
         self.stats = PipelineStats()
         seen: set[tuple[str, str]] = set()
 
+        logger.info(
+            "start processing %d source(s)",
+            len(self._sources),
+        )
+
         for source in self._sources:
+            logger.debug("processing source: %s", source.name)
+
             parsed = parse_all(source.read(), self.stats)
 
             for recipe in deduplicate(parsed, self.stats, seen=seen):
                 self.stats.by_source[source.name] += 1
                 yield recipe
+
+        logger.info(
+            "done: kept %d, invalid %d, duplicates %d",
+            len(seen),
+            self.stats.invalid,
+            self.stats.duplicates,
+        )
+
+        if self.stats.invalid:
+            logger.warning(
+                "skipped %d invalid rows",
+                self.stats.invalid,
+            )
 
 
 def load_recipes(source: Source) -> list[Recipe]:

@@ -1,12 +1,18 @@
 import argparse
+import logging
 from collections.abc import Callable
 from itertools import batched, islice
 from pathlib import Path
 
+from .config import load_settings
+from .errors import ConfigError, RecipeAggregatorError, SourceError
+from .logging_setup import setup
 from .services.pipeline import Pipeline, collect, count_by_ingredient, load_recipes
 from .services.ports import Source
 from .sources.csv_file import CsvSource
 from .sources.jsonl import JsonlSource, JsonSource
+
+logger = logging.getLogger(__name__)
 
 FACTORIES: dict[str, Callable[[Path], Source]] = {
     ".json": JsonSource,
@@ -19,12 +25,12 @@ def build_source(path: Path) -> Source:
     try:
         factory = FACTORIES[path.suffix.lower()]
     except KeyError:
-        raise SystemExit(f"unsupported file type: {path.suffix}") from None
+        raise SourceError(f"unsupported file type: {path.suffix}") from None
 
     return factory(path)
 
 
-def main(argv: list[str] | None = None) -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="recipe-aggregator",
         description="Агрегатор рецептів та аналіз інгредієнтів",
@@ -57,14 +63,16 @@ def main(argv: list[str] | None = None) -> None:
         help="Обробляти рецепти пакетами по N",
     )
 
-    args = parser.parse_args(argv)
+    parser.add_argument(
+        "--log-level",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        help="Перекриває рівень журналювання з конфігурації",
+    )
 
-    if args.preview is not None and args.preview < 0:
-        parser.error("--preview має бути невід'ємним числом")
+    return parser
 
-    if args.batch_size is not None and args.batch_size <= 0:
-        parser.error("--batch-size має бути додатним числом")
 
+def run(args: argparse.Namespace) -> None:
     sources = [build_source(path) for path in args.paths]
 
     # Зберігаємо попередню поведінку для одного JSON-файлу.
@@ -75,7 +83,11 @@ def main(argv: list[str] | None = None) -> None:
         and not args.stats
         and args.batch_size is None
     ):
+        logger.info("start loading recipes from JSON")
+
         recipes = load_recipes(sources[0])
+
+        logger.info("done: kept %d recipes", len(recipes))
 
         print(f"Завантажено унікальних рецептів: {len(recipes)}")
         print("Статистика основних інгредієнтів:")
@@ -133,6 +145,29 @@ def main(argv: list[str] | None = None) -> None:
                 f"max={stats.cooking_time_max}, "
                 f"avg={stats.cooking_time_avg:.2f} хв"
             )
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.preview is not None and args.preview < 0:
+        parser.error("--preview має бути невід'ємним числом")
+
+    if args.batch_size is not None and args.batch_size <= 0:
+        parser.error("--batch-size має бути додатним числом")
+
+    try:
+        settings = load_settings()
+        setup(args.log_level or settings.log_level)
+        run(args)
+
+    except RecipeAggregatorError as exc:
+        if isinstance(exc, ConfigError):
+            setup("ERROR")
+
+        logger.error("%s", exc)
+        raise SystemExit(1) from exc
 
 
 if __name__ == "__main__":
