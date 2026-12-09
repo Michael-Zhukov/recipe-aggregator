@@ -204,3 +204,18 @@ def test_cli_log_level_overrides_environment(
     )
 
     main([str(path), "--log-level", "DEBUG"])
+
+
+def test_malformed_json_raises_source_error(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "malformed.json"
+    path.write_text('{"title":', encoding="utf-8")
+
+    with pytest.raises(SourceError, match="invalid JSON") as exc_info:
+        list(JsonSource(path).read())
+
+    assert isinstance(
+        exc_info.value.__cause__,
+        json.JSONDecodeError,
+    )

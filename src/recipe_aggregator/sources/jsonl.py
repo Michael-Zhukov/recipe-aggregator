@@ -60,8 +60,13 @@ def read_rows_jsonl(path: Path) -> Iterator[dict[str, object]]:
 
             try:
                 data: object = json.loads(line)
-            except json.JSONDecodeError:
-                logger.debug("skip malformed line %d in %s", number, path)
+            except json.JSONDecodeError as exc:
+                logger.debug(
+                    "skip malformed line %d in %s: %s",
+                    number,
+                    path,
+                    exc,
+                )
                 continue
 
             row = _as_row(data)
