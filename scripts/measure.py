@@ -1,5 +1,6 @@
 import time
 import tracemalloc
+from collections.abc import Iterable
 from pathlib import Path
 
 from recipe_aggregator.sources.jsonl import read_rows_jsonl
@@ -8,6 +9,8 @@ from recipe_aggregator.sources.jsonl import read_rows_jsonl
 def measure(lazy: bool, path: Path) -> None:
     tracemalloc.start()
     start = time.perf_counter()
+
+    rows: Iterable[dict[str, object]]
 
     if lazy:
         rows = read_rows_jsonl(path)
