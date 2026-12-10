@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     batch_size: int = Field(default=500, gt=0)
     api_token: str = ""
+    api_base_url: str = ""
 
 
 def load_settings() -> Settings:

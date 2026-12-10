@@ -1,12 +1,13 @@
 import argparse
 import logging
 from collections.abc import Callable
+from contextlib import ExitStack
 from itertools import batched, islice
 from pathlib import Path
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from .config import load_settings
+from .config import Settings, load_settings, mask
 from .errors import (
     ConfigError,
     RecipeAggregatorError,
@@ -22,6 +23,7 @@ from .services.pipeline import (
     load_recipes,
 )
 from .services.ports import Source
+from .sources.api import ApiSource, make_client
 from .sources.csv_file import CsvSource
 from .sources.jsonl import JsonlSource, JsonSource
 from .storage.db import (
@@ -58,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     parser.add_argument(
         "paths",
-        nargs="+",
+        nargs="*",
         type=Path,
         help="Шляхи до файлів з рецептами",
     )
@@ -96,6 +98,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Зберігати рецепти в базі даних SQLite",
     )
 
+    parser.add_argument(
+        "--api-url",
+        type=str,
+        metavar="URL",
+        help="Базова адреса зовнішнього HTTP-API",
+    )
+
     return parser
 
 
@@ -125,9 +134,38 @@ def run_with_storage(
         raise StorageError("database operation failed") from exc
 
 
-def run(args: argparse.Namespace) -> None:
-    sources = [build_source(path) for path in args.paths]
+def run(
+    args: argparse.Namespace,
+    settings: Settings | None = None,
+) -> None:
+    if settings is None:
+        settings = load_settings()
 
+    sources: list[Source] = [build_source(path) for path in args.paths]
+
+    base_url = getattr(args, "api_url", None) or settings.api_base_url
+
+    with ExitStack() as stack:
+        if base_url:
+            logger.info(
+                "API source enabled (token %s)",
+                mask(settings.api_token),
+            )
+
+            client = stack.enter_context(make_client(base_url, settings.api_token))
+
+            sources.append(ApiSource(client))
+
+        if not sources:
+            raise SourceError("не вказано жодного джерела: файл або --api-url")
+
+        run_sources(args, sources)
+
+
+def run_sources(
+    args: argparse.Namespace,
+    sources: list[Source],
+) -> None:
     if args.db is not None:
         stats = run_with_storage(
             sources,
@@ -236,7 +274,7 @@ def main(argv: list[str] | None = None) -> None:
     try:
         settings = load_settings()
         setup(args.log_level or settings.log_level)
-        run(args)
+        run(args, settings)
 
     except RecipeAggregatorError as exc:
         if isinstance(exc, ConfigError):
