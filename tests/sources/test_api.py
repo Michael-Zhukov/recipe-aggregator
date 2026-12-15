@@ -160,6 +160,8 @@ def test_broken_json_is_not_retried() -> None:
         123,
         {"items": [123]},
         ["invalid recipe"],
+        {},
+        {"items": None},
     ],
 )
 def test_invalid_response_structure(payload: object) -> None:

@@ -231,3 +231,41 @@ def test_retry_after_past_date() -> None:
     )
 
     assert retry_after(response) == 0.0
+
+
+@pytest.mark.parametrize("attempts", [0, -1])
+def test_retry_policy_rejects_invalid_attempts(
+    attempts: int,
+) -> None:
+    with pytest.raises(ValueError, match="attempts must be at least 1"):
+        RetryPolicy(attempts=attempts)
+
+
+def test_retry_after_exceeds_limit() -> None:
+    client, seen = client_returning(
+        httpx.Response(
+            429,
+            headers={"Retry-After": "3600"},
+        ),
+        httpx.Response(200),
+    )
+
+    waits: list[float] = []
+    policy = RetryPolicy(max_retry_after=60.0)
+
+    with (
+        client,
+        pytest.raises(
+            SourceError,
+            match="Retry-After exceeds maximum allowed delay",
+        ),
+    ):
+        get_with_retries(
+            client,
+            "/recipes",
+            policy,
+            sleep=waits.append,
+        )
+
+    assert len(seen) == 1
+    assert waits == []

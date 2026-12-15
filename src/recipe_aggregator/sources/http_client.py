@@ -30,6 +30,12 @@ class RetryPolicy:
     backoff_base: float = 0.5
     backoff_max: float = 8.0
     jitter: float = 0.1
+    max_retry_after: float = 60.0
+
+    def __post_init__(self) -> None:
+        """Перевіряє коректність кількості спроб."""
+        if self.attempts < 1:
+            raise ValueError("attempts must be at least 1")
 
     def delay(self, attempt: int) -> float:
         """Експоненційна затримка з випадковим зсувом."""
@@ -108,6 +114,8 @@ def get_with_retries(
 
         if delay is None:
             delay = policy.delay(attempt)
+        elif delay > policy.max_retry_after:
+            raise SourceError("Retry-After exceeds maximum allowed delay")
 
         sleep(delay)
 
