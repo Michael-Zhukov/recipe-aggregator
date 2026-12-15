@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from ..domain.models import Recipe
 from ..domain.parsing import to_recipe
-from .ports import Source
+from .ports import RecipeRepository, Source
 from .schemas import RecipeIn
 
 logger = logging.getLogger(__name__)
@@ -19,6 +19,7 @@ class PipelineStats:
     invalid: int = 0
     duplicates: int = 0
     kept: int = 0
+    written: int = 0
 
     by_category: Counter[str] = field(default_factory=Counter)
 
@@ -147,6 +148,20 @@ class Pipeline:
                 "skipped %d invalid rows",
                 self.stats.invalid,
             )
+
+    def run_into(self, repository: RecipeRepository) -> PipelineStats:
+        """Передає потік рецептів безпосередньо у сховище."""
+        recipes = self.run()
+
+        def tracked_recipes() -> Iterator[Recipe]:
+            for recipe in recipes:
+                collect((recipe,), self.stats)
+                yield recipe
+
+        written = repository.add_many(tracked_recipes())
+        self.stats.written = written
+
+        return self.stats
 
 
 def load_recipes(source: Source) -> list[Recipe]:

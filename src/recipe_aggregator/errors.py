@@ -15,3 +15,7 @@ class ParseError(SourceError):
 
 class ConfigError(RecipeAggregatorError):
     """Некоректна конфігурація застосунку."""
+
+
+class StorageError(RecipeAggregatorError):
+    """Помилка підключення, схеми або транзакції бази даних."""
